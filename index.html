@@ -1,0 +1,162 @@
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+# 1. Читаем CSV
+df = pd.read_csv("house_prices_practice.csv")
+
+# 2. Переименовываем столбцы
+df = df.rename(columns={
+    "Индивидуальный номер": "ID",
+    "Общее качество": "Качество",
+    "Общая жилая площадь": "Жилая_площадь",
+    "Вместимость гаража": "Гараж",
+    "Площадь подвала": "Подвал",
+    "Год постройки": "Год_постройки",
+    "Кол-во ванных комнат": "Ванные",
+    "Кл-во спален": "Спальни",
+    "Площадь земельного участка": "Участок",
+    "Цена продажи": "Цена"
+})
+
+# 3. Основные показатели
+mean_price = df["Цена"].mean()
+median_price = df["Цена"].median()
+mean_area = df["Жилая_площадь"].mean()
+mean_quality = df["Качество"].mean()
+
+# 4. Топ-10 самых дорогих домов
+top10 = df.nlargest(10, "Цена")[["ID", "Качество", "Жилая_площадь", "Гараж", "Подвал", "Год_постройки", "Цена"]]
+
+# 5. Средняя цена по качеству
+quality_avg = df.groupby("Качество", as_index=False)["Цена"].mean().sort_values("Качество")
+
+# 6. Корреляция
+num_cols = ["Качество", "Жилая_площадь", "Гараж", "Подвал", "Год_постройки", "Ванные", "Спальни", "Участок", "Цена"]
+corr = df[num_cols].corr()
+
+# 7. Графики
+fig_price = px.histogram(df, x="Цена", nbins=30, title="Распределение цен продажи домов",
+                         color_discrete_sequence=["#2563eb"])
+fig_area = px.scatter(df, x="Жилая_площадь", y="Цена", trendline="ols",
+                      title="Связь цены и жилой площади", opacity=0.75,
+                      color_discrete_sequence=["#f97316"])
+fig_quality = px.bar(quality_avg, x="Качество", y="Цена", text_auto=".0f",
+                     title="Средняя цена по уровню качества дома",
+                     color="Цена", color_continuous_scale="Blues")
+fig_corr = px.imshow(corr, text_auto=True, aspect="auto",
+                     color_continuous_scale="RdBu_r",
+                     title="Корреляция признаков")
+
+# 8. HTML-шаблон
+html = f"""
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборд по продаже домов</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+body {{ font-family: Arial, sans-serif; background:#f4f7fb; margin:0; color:#1f2937; }}
+.wrap {{ max-width:1400px; margin:0 auto; padding:24px; }}
+.hero {{ background:linear-gradient(135deg,#1d4ed8,#0f766e); color:white; padding:28px; border-radius:20px; }}
+.grid {{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin:20px 0; }}
+.card {{ background:white; border-radius:16px; padding:18px; box-shadow:0 10px 25px rgba(0,0,0,.08); }}
+.kpi-title {{ color:#6b7280; font-size:13px; }}
+.kpi-value {{ font-size:28px; font-weight:700; margin-top:6px; }}
+.grid2 {{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }}
+.chart {{ width:100%; height:420px; }}
+table {{ width:100%; border-collapse:collapse; font-size:14px; }}
+th, td {{ padding:10px 12px; border-bottom:1px solid #e5e7eb; text-align:left; }}
+th {{ background:#f8fafc; position:sticky; top:0; }}
+.table-wrap {{ max-height:460px; overflow:auto; border:1px solid #e5e7eb; border-radius:12px; }}
+.note {{ background:#eff6ff; border:1px solid #bfdbfe; padding:14px; border-radius:14px; line-height:1.5; }}
+@media (max-width: 1000px) {{
+  .grid, .grid2 {{ grid-template-columns:1fr 1fr; }}
+}}
+@media (max-width: 700px) {{
+  .grid, .grid2 {{ grid-template-columns:1fr; }}
+}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>Дашборд по продаже домов</h1>
+    <p>Интерактивный анализ по реальным данным из CSV.</p>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="kpi-title">Средняя цена</div><div class="kpi-value">{mean_price:,.0f}</div></div>
+    <div class="card"><div class="kpi-title">Медианная цена</div><div class="kpi-value">{median_price:,.0f}</div></div>
+    <div class="card"><div class="kpi-title">Средняя жилая площадь</div><div class="kpi-value">{mean_area:,.0f}</div></div>
+    <div class="card"><div class="kpi-title">Среднее качество</div><div class="kpi-value">{mean_quality:.2f}</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Краткий вывод</h2>
+      <div class="note">
+        В этой выборке цена обычно растет вместе с жилой площадью и качеством дома.
+        Дашборд помогает быстро увидеть распределение цен, связи с признаками и самые дорогие объекты.
+      </div>
+    </div>
+    <div class="card">
+      <h2>Как читать</h2>
+      <div class="note">
+        Сначала смотрите на KPI, затем на распределение цены и scatter-график.
+        Таблица внизу показывает 10 самых дорогих домов.
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><div id="priceChart" class="chart"></div></div>
+    <div class="card"><div id="areaChart" class="chart"></div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><div id="qualityChart" class="chart"></div></div>
+    <div class="card"><div id="corrChart" class="chart"></div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Топ-10 самых дорогих домов</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Качество</th><th>Жилая площадь</th><th>Гараж</th><th>Подвал</th><th>Год постройки</th><th>Цена</th>
+            </tr>
+          </thead>
+          <tbody>
+            {''.join(f'<tr><td>{int(r.ID)}</td><td>{int(r.Качество)}</td><td>{int(r.Жилая_площадь):,}</td><td>{int(r.Гараж)}</td><td>{int(r.Подвал):,}</td><td>{int(r.Год_постройки)}</td><td>{int(r.Цена):,}</td></tr>' for _, r in top10.iterrows())}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Пояснение</h2>
+      <div class="note">
+        Этот HTML можно сохранить как index.html и открыть в браузере.
+        Для публикации подойдёт GitHub Pages.
+      </div>
+    </div>
+  </div>
+</div>
+
+{fig_price.to_html(full_html=False, include_plotlyjs=False, div_id="priceChart")}
+{fig_area.to_html(full_html=False, include_plotlyjs=False, div_id="areaChart")}
+{fig_quality.to_html(full_html=False, include_plotlyjs=False, div_id="qualityChart")}
+{fig_corr.to_html(full_html=False, include_plotlyjs=False, div_id="corrChart")}
+</body>
+</html>
+"""
+
+# 9. Сохраняем HTML
+with open("dashboard.html", "w", encoding="utf-8") as f:
+    f.write(html)
+
+print("Готово: dashboard.html")
